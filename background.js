@@ -12,6 +12,7 @@ const DEFAULT_SETTINGS = {
   parkActiveTabInHiddenProfile: true,
   autoReloadParkedTabOnSwitch: true,
   dimSleepingTabs: true,
+  dismissedProfileTip: false,
   protectAudibleTabs: true,
   sleepPinnedTabs: false,
   whitelistedDomains: [],

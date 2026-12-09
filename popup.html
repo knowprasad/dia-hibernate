@@ -117,6 +117,52 @@
       font-size: 13.5px;
       font-weight: 600;
       color: var(--text-primary);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .info-dot {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-muted);
+      border: 1px solid var(--border-strong);
+      cursor: help;
+    }
+    .tip-banner {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(110, 168, 254, 0.09);
+      border: 1px solid rgba(110, 168, 254, 0.24);
+      border-radius: 11px;
+      padding: 9px 11px;
+      margin-bottom: 10px;
+      font-size: 11.5px;
+      line-height: 1.4;
+      color: var(--text-secondary);
+    }
+    .tip-dismiss {
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--accent-sleep);
+      background: transparent;
+      border: 1px solid rgba(110, 168, 254, 0.35);
+      border-radius: 6px;
+      padding: 3px 8px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .tip-dismiss:hover {
+      background: rgba(110, 168, 254, 0.16);
     }
     .meter-sub {
       font-family: "Cascadia Mono", Consolas, monospace;
@@ -551,7 +597,10 @@
 
   <section class="meter-card">
     <div class="meter-legend">
-      <span id="meterHeadline" class="meter-headline">0 of 0 tabs asleep</span>
+      <span class="meter-headline">
+        <span id="meterHeadline">0 of 0 tabs asleep</span>
+        <span class="info-dot" title="Counts live tabs loaded in memory. Unloaded sidebar tabs already use 0 RAM and 0 data.">?</span>
+      </span>
       <span id="meterSub" class="meter-sub">5m timer</span>
     </div>
     <div class="meter-track">
@@ -582,6 +631,11 @@
     <span id="whitelistLabel">Keep site awake</span>
     <span id="whitelistHost" class="site-host"></span>
   </button>
+
+  <div id="profileTipBanner" class="tip-banner" style="display: none;">
+    <span>Using multiple profiles (<b>Alt+1 / 2 / 3</b>)? Load Dia Hibernate once in each profile you want to auto-sleep.</span>
+    <button id="dismissTipBtn" class="tip-dismiss" type="button">Got it</button>
+  </div>
 
   <section class="panel-box">
     <div class="control-header">

@@ -34,7 +34,12 @@
 
   const domainChipList = document.getElementById('domainChipList');
   const extExcludeList = document.getElementById('extExcludeList');
+  const profileTipBanner = document.getElementById('profileTipBanner');
+  const dismissTipBtn = document.getElementById('dismissTipBtn');
   const toast = document.getElementById('toast');
+
+  const isExtensionRuntime =
+    typeof chrome !== 'undefined' && chrome.runtime && Boolean(chrome.runtime.id);
 
   let currentSettings = null;
   let currentHost = '';
@@ -196,6 +201,8 @@
     audibleToggle.checked = Boolean(settings.protectAudibleTabs);
     pinnedToggle.checked = Boolean(settings.sleepPinnedTabs);
 
+    profileTipBanner.style.display = settings.dismissedProfileTip ? 'none' : 'flex';
+
     renderWhitelistPill();
     renderDomainChips(settings.whitelistedDomains);
     renderExtensionExclusions(state.extensions, settings.excludedExtensionIds);
@@ -219,22 +226,59 @@
     });
   }
 
-  chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-    const tab = tabs && tabs[0];
-    if (tab && tab.url) {
-      try {
-        const u = new URL(tab.url);
-        if (u.protocol === 'http:' || u.protocol === 'https:') {
-          currentHost = u.hostname.toLowerCase();
-        } else if (tab.url.includes('parked.html')) {
-          const orig = u.searchParams.get('url');
-          if (orig) currentHost = new URL(orig).hostname.toLowerCase();
-        }
-      } catch (_) {
-        currentHost = '';
+  if (!isExtensionRuntime) {
+    currentHost = 'github.com';
+    renderStatus({
+      ok: true,
+      settings: {
+        enabled: true,
+        timerMinutes: 5,
+        hibernateOnMinimize: true,
+        minimizeDelaySeconds: 30,
+        pauseExtensionsInInactiveProfile: true,
+        parkActiveTabInHiddenProfile: true,
+        autoReloadParkedTabOnSwitch: true,
+        dimSleepingTabs: true,
+        dismissedProfileTip: true,
+        protectAudibleTabs: true,
+        sleepPinnedTabs: false,
+        whitelistedDomains: ['localhost'],
+        excludedExtensionIds: []
+      },
+      state: {
+        isProfileHibernated: false,
+        pausedExtensionIds: [],
+        totalTabs: 8,
+        sleepingTabs: 6,
+        awakeTabs: 2,
+        extensions: []
       }
+    });
+  } else {
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+      const tab = tabs && tabs[0];
+      if (tab && tab.url) {
+        try {
+          const u = new URL(tab.url);
+          if (u.protocol === 'http:' || u.protocol === 'https:') {
+            currentHost = u.hostname.toLowerCase();
+          } else if (tab.url.includes('parked.html')) {
+            const orig = u.searchParams.get('url');
+            if (orig) currentHost = new URL(orig).hostname.toLowerCase();
+          }
+        } catch (_) {
+          currentHost = '';
+        }
+      }
+      refreshStatus();
+    });
+  }
+
+  dismissTipBtn.addEventListener('click', () => {
+    profileTipBanner.style.display = 'none';
+    if (isExtensionRuntime) {
+      updateSettings({ dismissedProfileTip: true }, 'Tip dismissed');
     }
-    refreshStatus();
   });
 
   enabledToggle.addEventListener('change', () =>
