@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Dia Hibernate</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg-canvas: #12151b;
+      --bg-surface: #1a1e27;
+      --bg-elevated: #222834;
+      --bg-hover: #293040;
+      --border-subtle: #2b3242;
+      --border-strong: #3a4459;
+      --accent-sleep: #6ea8fe;
+      --accent-amber: #e5a93c;
+      --text-primary: #f1f4f9;
+      --text-secondary: #9aa4b5;
+      --text-muted: #677285;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      width: 348px;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+      font-size: 13px;
+      padding: 14px;
+      user-select: none;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    .brand-icon {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+    }
+    .brand-name {
+      font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+      font-size: 14.5px;
+      font-weight: 600;
+      letter-spacing: -0.1px;
+    }
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .state-pill {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .state-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+    }
+    .state-awake {
+      background: rgba(229, 169, 60, 0.13);
+      color: var(--accent-amber);
+      border: 1px solid rgba(229, 169, 60, 0.3);
+    }
+    .state-awake .state-dot {
+      background: var(--accent-amber);
+    }
+    .state-asleep {
+      background: rgba(110, 168, 254, 0.14);
+      color: var(--accent-sleep);
+      border: 1px solid rgba(110, 168, 254, 0.32);
+    }
+    .state-asleep .state-dot {
+      background: var(--accent-sleep);
+    }
+    .state-paused {
+      background: rgba(103, 114, 133, 0.16);
+      color: var(--text-secondary);
+      border: 1px solid rgba(103, 114, 133, 0.3);
+    }
+    .state-paused .state-dot {
+      background: var(--text-muted);
+    }
+
+    /* Signature Sleep Meter Card */
+    .meter-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 13px;
+      padding: 12px 13px;
+      margin-bottom: 10px;
+    }
+    .meter-legend {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .meter-headline {
+      font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .meter-sub {
+      font-family: "Cascadia Mono", Consolas, monospace;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+    .meter-track {
+      height: 8px;
+      width: 100%;
+      background: var(--bg-elevated);
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+      gap: 2px;
+    }
+    .meter-fill-sleep {
+      height: 100%;
+      background: var(--accent-sleep);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+    .meter-fill-awake {
+      height: 100%;
+      background: var(--accent-amber);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+    .meter-key {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 8px;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+    .key-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .key-swatch {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+    }
+    .swatch-sleep {
+      background: var(--accent-sleep);
+    }
+    .swatch-awake {
+      background: var(--accent-amber);
+    }
+
+    /* Action Buttons */
+    .action-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .btn {
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease;
+      text-align: center;
+    }
+    .btn:hover {
+      background: var(--bg-elevated);
+      border-color: var(--border-strong);
+    }
+    .btn:focus-visible {
+      outline: 2px solid var(--accent-sleep);
+      outline-offset: 2px;
+    }
+    .btn-sleep-profile {
+      background: rgba(110, 168, 254, 0.14);
+      border-color: rgba(110, 168, 254, 0.34);
+      color: #cfe2ff;
+    }
+    .btn-sleep-profile:hover {
+      background: rgba(110, 168, 254, 0.23);
+      border-color: rgba(110, 168, 254, 0.52);
+    }
+    .btn-wake-full {
+      grid-column: span 2;
+      background: rgba(229, 169, 60, 0.16);
+      border-color: rgba(229, 169, 60, 0.42);
+      color: #fde68a;
+      padding: 10px 12px;
+    }
+    .btn-wake-full:hover {
+      background: rgba(229, 169, 60, 0.25);
+      border-color: rgba(229, 169, 60, 0.6);
+    }
+
+    /* Current site protection pill */
+    .site-pill {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 500;
+      margin-bottom: 10px;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+    .site-pill:hover {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+    }
+    .site-pill.protected {
+      background: rgba(229, 169, 60, 0.1);
+      border-color: rgba(229, 169, 60, 0.32);
+      color: var(--accent-amber);
+    }
+    .site-host {
+      font-family: "Cascadia Mono", Consolas, monospace;
+      font-size: 11.5px;
+      max-width: 180px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Everyday Controls Card */
+    .panel-box {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 13px;
+      padding: 11px 13px;
+      margin-bottom: 9px;
+    }
+    .control-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .control-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .custom-min-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+    .min-input {
+      font-family: "Cascadia Mono", Consolas, monospace;
+      width: 48px;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 3px 6px;
+      font-size: 12px;
+      text-align: right;
+    }
+    .min-input:focus-visible, .delay-select:focus-visible {
+      outline: 2px solid var(--accent-sleep);
+      outline-offset: 1px;
+    }
+    .preset-strip {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 5px;
+      background: var(--bg-canvas);
+      padding: 3px;
+      border-radius: 9px;
+      border: 1px solid var(--border-subtle);
+    }
+    .preset-btn {
+      font-family: "Cascadia Mono", Consolas, monospace;
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 5px 0;
+      border-radius: 6px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+    .preset-btn:hover {
+      color: var(--text-primary);
+    }
+    .preset-btn.active {
+      background: var(--bg-elevated);
+      color: var(--accent-sleep);
+      font-weight: 600;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--border-subtle);
+      margin: 10px 0;
+    }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 5px 0;
+    }
+    .setting-text {
+      flex: 1;
+      line-height: 1.35;
+    }
+    .setting-label {
+      font-size: 12.5px;
+      color: var(--text-primary);
+      cursor: pointer;
+      display: block;
+    }
+    .setting-hint {
+      font-size: 11px;
+      color: var(--text-muted);
+      display: block;
+      margin-top: 1px;
+    }
+    .minimize-extra {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 6px;
+      padding-top: 6px;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+    .minimize-extra.dimmed {
+      opacity: 0.42;
+      pointer-events: none;
+    }
+    .delay-select {
+      font-family: "Cascadia Mono", Consolas, monospace;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 3px 7px;
+      font-size: 11.5px;
+    }
+
+    /* Custom Accessible Toggle Switch */
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 34px;
+      height: 19px;
+      flex-shrink: 0;
+    }
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+      border-radius: 999px;
+      transition: background-color 0.16s ease, border-color 0.16s ease;
+    }
+    .slider::before {
+      content: "";
+      position: absolute;
+      height: 13px;
+      width: 13px;
+      left: 2px;
+      top: 2px;
+      background-color: var(--text-secondary);
+      border-radius: 50%;
+      transition: transform 0.16s ease, background-color 0.16s ease;
+    }
+    .switch input:checked + .slider {
+      background-color: rgba(110, 168, 254, 0.24);
+      border-color: var(--accent-sleep);
+    }
+    .switch input:checked + .slider::before {
+      transform: translateX(15px);
+      background-color: var(--accent-sleep);
+    }
+    .switch input:focus-visible + .slider {
+      outline: 2px solid var(--accent-sleep);
+      outline-offset: 2px;
+    }
+
+    /* Rules Drawer */
+    details.drawer {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 13px;
+      padding: 9px 13px;
+    }
+    details.drawer > summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+    details.drawer > summary::-webkit-details-marker {
+      display: none;
+    }
+    details.drawer > summary:hover {
+      color: var(--text-primary);
+    }
+    .chevron {
+      font-size: 11px;
+      transition: transform 0.15s ease;
+    }
+    details.drawer[open] .chevron {
+      transform: rotate(180deg);
+    }
+    .drawer-body {
+      margin-top: 9px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-subtle);
+    }
+    .sub-heading {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin: 9px 0 5px;
+    }
+    .chip-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .domain-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: "Cascadia Mono", Consolas, monospace;
+      font-size: 11px;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      padding: 3px 7px;
+      border-radius: 6px;
+    }
+    .chip-remove {
+      border: none;
+      background: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 12px;
+      line-height: 1;
+      padding: 0 1px;
+    }
+    .chip-remove:hover {
+      color: var(--text-primary);
+    }
+    .ext-scroll {
+      max-height: 96px;
+      overflow-y: auto;
+      padding-right: 3px;
+    }
+    .ext-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 0;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    .ext-cb {
+      accent-color: var(--accent-sleep);
+      width: 14px;
+      height: 14px;
+      cursor: pointer;
+    }
+    .empty-note {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+    .toast-bar {
+      min-height: 16px;
+      margin-top: 6px;
+      text-align: center;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--accent-sleep);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="icons/icon32.png" class="brand-icon" alt="" />
+      <span class="brand-name">Dia Hibernate</span>
+    </div>
+    <div class="topbar-right">
+      <span id="statusBadge" class="state-pill state-awake">
+        <span class="state-dot"></span>
+        <span id="statusText">Awake</span>
+      </span>
+      <label class="switch" title="Turn automatic sleeping on or off">
+        <input id="enabledToggle" type="checkbox" />
+        <span class="slider"></span>
+      </label>
+    </div>
+  </header>
+
+  <section class="meter-card">
+    <div class="meter-legend">
+      <span id="meterHeadline" class="meter-headline">0 of 0 tabs asleep</span>
+      <span id="meterSub" class="meter-sub">5m timer</span>
+    </div>
+    <div class="meter-track">
+      <div id="meterFillSleep" class="meter-fill-sleep" style="width: 0%;"></div>
+      <div id="meterFillAwake" class="meter-fill-awake" style="width: 100%;"></div>
+    </div>
+    <div class="meter-key">
+      <span class="key-item">
+        <span class="key-swatch swatch-sleep"></span>
+        <span id="sleepingTabsVal">0 sleeping</span>
+      </span>
+      <span class="key-item">
+        <span class="key-swatch swatch-awake"></span>
+        <span id="awakeTabsVal">0 awake</span>
+      </span>
+    </div>
+  </section>
+
+  <div class="action-grid">
+    <button id="wakeBtn" class="btn btn-wake-full" type="button" style="display: none;">
+      Wake profile &amp; extensions
+    </button>
+    <button id="sleepTabsBtn" class="btn" type="button">Sleep other tabs</button>
+    <button id="hibernateBtn" class="btn btn-sleep-profile" type="button">Sleep whole profile</button>
+  </div>
+
+  <button id="whitelistSiteBtn" class="site-pill" type="button" style="display: none;">
+    <span id="whitelistLabel">Keep site awake</span>
+    <span id="whitelistHost" class="site-host"></span>
+  </button>
+
+  <section class="panel-box">
+    <div class="control-header">
+      <label for="timerInput" class="control-title">Sleep after inactivity</label>
+      <span class="custom-min-wrap">
+        <input id="timerInput" class="min-input" type="number" min="1" max="240" step="1" value="5" />
+        <span>min</span>
+      </span>
+    </div>
+    <div class="preset-strip">
+      <button class="preset-btn" data-min="1" type="button">1m</button>
+      <button class="preset-btn" data-min="5" type="button">5m</button>
+      <button class="preset-btn" data-min="10" type="button">10m</button>
+      <button class="preset-btn" data-min="15" type="button">15m</button>
+      <button class="preset-btn" data-min="30" type="button">30m</button>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="setting-row">
+      <div class="setting-text">
+        <label for="minimizeToggle" class="setting-label">Sleep when Dia is minimized</label>
+        <span class="setting-hint">Only your active Alt+1/2/3 profile wakes on restore</span>
+      </div>
+      <label class="switch">
+        <input id="minimizeToggle" type="checkbox" />
+        <span class="slider"></span>
+      </label>
+    </div>
+    <div id="minimizeExtraRow" class="minimize-extra">
+      <label for="minimizeDelaySelect">Wait before sleeping</label>
+      <select id="minimizeDelaySelect" class="delay-select">
+        <option value="10">10 sec</option>
+        <option value="30">30 sec</option>
+        <option value="60">1 min</option>
+        <option value="300">5 min</option>
+      </select>
+    </div>
+  </section>
+
+  <details class="drawer">
+    <summary>
+      <span>Profile &amp; tab rules (Alt+1 / 2 / 3)</span>
+      <span class="chevron">&#9662;</span>
+    </summary>
+    <div class="drawer-body">
+      <div class="setting-row">
+        <div class="setting-text">
+          <label for="pauseExtsToggle" class="setting-label">Pause extensions in hidden profiles</label>
+          <span class="setting-hint">Re-enables automatically when you switch back</span>
+        </div>
+        <label class="switch">
+          <input id="pauseExtsToggle" type="checkbox" />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-text">
+          <label for="parkActiveToggle" class="setting-label">Sleep active tab in hidden profiles</label>
+          <span class="setting-hint">Stops background feeds in your other Spaces</span>
+        </div>
+        <label class="switch">
+          <input id="parkActiveToggle" type="checkbox" />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-text">
+          <label for="autoReloadToggle" class="setting-label">Reload automatically on return</label>
+          <span class="setting-hint">Turn off for click-to-load hotspot savings</span>
+        </div>
+        <label class="switch">
+          <input id="autoReloadToggle" type="checkbox" />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-text">
+          <label for="dimTabsToggle" class="setting-label">Dim icons &amp; mark sleeping tabs (&#9790;)</label>
+          <span class="setting-hint">Grays out tab icon so sleeping tabs stand out in sidebar</span>
+        </div>
+        <label class="switch">
+          <input id="dimTabsToggle" type="checkbox" />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-text">
+          <label for="audibleToggle" class="setting-label">Keep tabs playing audio awake</label>
+        </div>
+        <label class="switch">
+          <input id="audibleToggle" type="checkbox" />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-text">
+          <label for="pinnedToggle" class="setting-label">Include pinned tabs</label>
+        </div>
+        <label class="switch">
+          <input id="pinnedToggle" type="checkbox" />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="sub-heading">Sites kept always awake</div>
+      <div id="domainChipList" class="chip-list"></div>
+
+      <div class="sub-heading">Extensions kept always awake</div>
+      <div id="extExcludeList" class="ext-scroll"></div>
+    </div>
+  </details>
+
+  <div id="toast" class="toast-bar"></div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

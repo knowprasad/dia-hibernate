@@ -1,0 +1,330 @@
+'use strict';
+
+(function () {
+  const statusBadge = document.getElementById('statusBadge');
+  const statusText = document.getElementById('statusText');
+  const meterHeadline = document.getElementById('meterHeadline');
+  const meterSub = document.getElementById('meterSub');
+  const meterFillSleep = document.getElementById('meterFillSleep');
+  const meterFillAwake = document.getElementById('meterFillAwake');
+  const sleepingTabsVal = document.getElementById('sleepingTabsVal');
+  const awakeTabsVal = document.getElementById('awakeTabsVal');
+
+  const wakeBtn = document.getElementById('wakeBtn');
+  const sleepTabsBtn = document.getElementById('sleepTabsBtn');
+  const hibernateBtn = document.getElementById('hibernateBtn');
+
+  const whitelistSiteBtn = document.getElementById('whitelistSiteBtn');
+  const whitelistLabel = document.getElementById('whitelistLabel');
+  const whitelistHost = document.getElementById('whitelistHost');
+
+  const enabledToggle = document.getElementById('enabledToggle');
+  const timerInput = document.getElementById('timerInput');
+  const presetBtns = Array.from(document.querySelectorAll('.preset-btn'));
+  const minimizeToggle = document.getElementById('minimizeToggle');
+  const minimizeExtraRow = document.getElementById('minimizeExtraRow');
+  const minimizeDelaySelect = document.getElementById('minimizeDelaySelect');
+
+  const pauseExtsToggle = document.getElementById('pauseExtsToggle');
+  const parkActiveToggle = document.getElementById('parkActiveToggle');
+  const autoReloadToggle = document.getElementById('autoReloadToggle');
+  const dimTabsToggle = document.getElementById('dimTabsToggle');
+  const audibleToggle = document.getElementById('audibleToggle');
+  const pinnedToggle = document.getElementById('pinnedToggle');
+
+  const domainChipList = document.getElementById('domainChipList');
+  const extExcludeList = document.getElementById('extExcludeList');
+  const toast = document.getElementById('toast');
+
+  let currentSettings = null;
+  let currentHost = '';
+
+  function showToast(msg) {
+    toast.textContent = msg;
+    setTimeout(() => {
+      if (toast.textContent === msg) toast.textContent = '';
+    }, 2200);
+  }
+
+  function highlightPresets(minutes) {
+    presetBtns.forEach((btn) => {
+      btn.classList.toggle('active', Number(btn.dataset.min) === Number(minutes));
+    });
+  }
+
+  function renderDomainChips(domains) {
+    domainChipList.innerHTML = '';
+    const list = domains || [];
+    if (list.length === 0) {
+      const empty = document.createElement('span');
+      empty.className = 'empty-note';
+      empty.textContent = 'None added yet.';
+      domainChipList.appendChild(empty);
+      return;
+    }
+
+    list.forEach((domain) => {
+      const chip = document.createElement('span');
+      chip.className = 'domain-chip';
+
+      const name = document.createElement('span');
+      name.textContent = domain;
+
+      const rm = document.createElement('button');
+      rm.type = 'button';
+      rm.className = 'chip-remove';
+      rm.title = `Allow ${domain} to sleep`;
+      rm.textContent = '\u00d7';
+      rm.addEventListener('click', () => {
+        const next = (currentSettings.whitelistedDomains || []).filter((d) => d !== domain);
+        updateSettings({ whitelistedDomains: next }, `Removed ${domain}`);
+      });
+
+      chip.appendChild(name);
+      chip.appendChild(rm);
+      domainChipList.appendChild(chip);
+    });
+  }
+
+  function renderExtensionExclusions(extensions, excludedIds) {
+    extExcludeList.innerHTML = '';
+    const excludedSet = new Set(excludedIds || []);
+    if (!extensions || extensions.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-note';
+      empty.textContent = 'No other extensions in this profile.';
+      extExcludeList.appendChild(empty);
+      return;
+    }
+
+    extensions.forEach((ext) => {
+      const row = document.createElement('label');
+      row.className = 'ext-row';
+
+      const lbl = document.createElement('span');
+      lbl.textContent = ext.name;
+
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.className = 'ext-cb';
+      cb.checked = excludedSet.has(ext.id);
+      cb.disabled = !ext.mayDisable;
+      cb.addEventListener('change', () => {
+        const next = new Set(currentSettings.excludedExtensionIds || []);
+        if (cb.checked) next.add(ext.id);
+        else next.delete(ext.id);
+        updateSettings({ excludedExtensionIds: Array.from(next) }, 'Updated extension rule');
+      });
+
+      row.appendChild(lbl);
+      row.appendChild(cb);
+      extExcludeList.appendChild(row);
+    });
+  }
+
+  function renderWhitelistPill() {
+    if (!currentHost || !currentSettings) {
+      whitelistSiteBtn.style.display = 'none';
+      return;
+    }
+    whitelistSiteBtn.style.display = 'flex';
+    whitelistHost.textContent = currentHost;
+
+    const list = currentSettings.whitelistedDomains || [];
+    const isProtected = list.includes(currentHost);
+    whitelistSiteBtn.classList.toggle('protected', isProtected);
+    whitelistLabel.textContent = isProtected ? 'Keeping site awake \u2713' : 'Keep this site awake';
+  }
+
+  function renderStatus(resp) {
+    if (!resp || !resp.ok) return;
+    const { settings, state } = resp;
+    currentSettings = settings;
+
+    const total = Math.max(0, state.totalTabs || 0);
+    const sleeping = Math.max(0, state.sleepingTabs || 0);
+    const awake = Math.max(0, state.awakeTabs || 0);
+    const pausedExtsCount = (state.pausedExtensionIds || []).length;
+
+    meterHeadline.textContent = `${sleeping} of ${total} ${total === 1 ? 'tab' : 'tabs'} asleep`;
+    if (pausedExtsCount > 0) {
+      meterSub.textContent = `${pausedExtsCount} ext paused`;
+    } else if (!settings.enabled) {
+      meterSub.textContent = 'Auto-sleep off';
+    } else {
+      meterSub.textContent = `${settings.timerMinutes || 5}m timer`;
+    }
+
+    const sleepPct = total > 0 ? Math.round((sleeping / total) * 100) : 0;
+    const awakePct = total > 0 ? 100 - sleepPct : 100;
+    meterFillSleep.style.width = `${sleepPct}%`;
+    meterFillAwake.style.width = `${awakePct}%`;
+    meterFillSleep.style.display = sleepPct === 0 ? 'none' : 'block';
+    meterFillAwake.style.display = awakePct === 0 ? 'none' : 'block';
+
+    sleepingTabsVal.textContent = `${sleeping} sleeping`;
+    awakeTabsVal.textContent = `${awake} awake`;
+
+    if (!settings.enabled) {
+      statusText.textContent = 'Paused';
+      statusBadge.className = 'state-pill state-paused';
+    } else if (state.isProfileHibernated) {
+      statusText.textContent = 'Asleep';
+      statusBadge.className = 'state-pill state-asleep';
+    } else {
+      statusText.textContent = 'Awake';
+      statusBadge.className = 'state-pill state-awake';
+    }
+
+    const needWake = state.isProfileHibernated || pausedExtsCount > 0;
+    wakeBtn.style.display = needWake ? 'block' : 'none';
+    sleepTabsBtn.style.display = needWake ? 'none' : 'block';
+    hibernateBtn.style.display = needWake ? 'none' : 'block';
+
+    enabledToggle.checked = Boolean(settings.enabled);
+    timerInput.value = String(settings.timerMinutes || 5);
+    highlightPresets(settings.timerMinutes || 5);
+
+    minimizeToggle.checked = Boolean(settings.hibernateOnMinimize);
+    minimizeExtraRow.classList.toggle('dimmed', !settings.hibernateOnMinimize);
+    minimizeDelaySelect.value = String(settings.minimizeDelaySeconds || 30);
+
+    pauseExtsToggle.checked = Boolean(settings.pauseExtensionsInInactiveProfile);
+    parkActiveToggle.checked = Boolean(settings.parkActiveTabInHiddenProfile);
+    autoReloadToggle.checked = Boolean(settings.autoReloadParkedTabOnSwitch);
+    dimTabsToggle.checked = settings.dimSleepingTabs !== false;
+    audibleToggle.checked = Boolean(settings.protectAudibleTabs);
+    pinnedToggle.checked = Boolean(settings.sleepPinnedTabs);
+
+    renderWhitelistPill();
+    renderDomainChips(settings.whitelistedDomains);
+    renderExtensionExclusions(state.extensions, settings.excludedExtensionIds);
+  }
+
+  function refreshStatus() {
+    chrome.runtime.sendMessage({ type: 'GET_STATUS' }, (resp) => {
+      void chrome.runtime.lastError;
+      renderStatus(resp);
+    });
+  }
+
+  function updateSettings(partial, toastMessage) {
+    chrome.runtime.sendMessage({ type: 'SAVE_SETTINGS', settings: partial }, (resp) => {
+      void chrome.runtime.lastError;
+      if (resp && resp.ok) {
+        currentSettings = resp.settings;
+        showToast(toastMessage || 'Saved');
+        refreshStatus();
+      }
+    });
+  }
+
+  chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+    const tab = tabs && tabs[0];
+    if (tab && tab.url) {
+      try {
+        const u = new URL(tab.url);
+        if (u.protocol === 'http:' || u.protocol === 'https:') {
+          currentHost = u.hostname.toLowerCase();
+        } else if (tab.url.includes('parked.html')) {
+          const orig = u.searchParams.get('url');
+          if (orig) currentHost = new URL(orig).hostname.toLowerCase();
+        }
+      } catch (_) {
+        currentHost = '';
+      }
+    }
+    refreshStatus();
+  });
+
+  enabledToggle.addEventListener('change', () =>
+    updateSettings(
+      { enabled: enabledToggle.checked },
+      enabledToggle.checked ? 'Auto-sleep enabled' : 'Auto-sleep paused'
+    )
+  );
+
+  timerInput.addEventListener('change', () => {
+    const val = Math.max(1, Math.min(240, parseInt(timerInput.value, 10) || 5));
+    timerInput.value = String(val);
+    updateSettings({ timerMinutes: val }, `Sleep timer set to ${val}m`);
+  });
+
+  presetBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const val = Number(btn.dataset.min) || 5;
+      timerInput.value = String(val);
+      updateSettings({ timerMinutes: val }, `Sleep timer set to ${val}m`);
+    });
+  });
+
+  minimizeToggle.addEventListener('change', () => {
+    minimizeExtraRow.classList.toggle('dimmed', !minimizeToggle.checked);
+    updateSettings({ hibernateOnMinimize: minimizeToggle.checked });
+  });
+
+  minimizeDelaySelect.addEventListener('change', () =>
+    updateSettings({ minimizeDelaySeconds: Number(minimizeDelaySelect.value) || 30 })
+  );
+
+  pauseExtsToggle.addEventListener('change', () =>
+    updateSettings({ pauseExtensionsInInactiveProfile: pauseExtsToggle.checked })
+  );
+  parkActiveToggle.addEventListener('change', () =>
+    updateSettings({ parkActiveTabInHiddenProfile: parkActiveToggle.checked })
+  );
+  autoReloadToggle.addEventListener('change', () =>
+    updateSettings({ autoReloadParkedTabOnSwitch: autoReloadToggle.checked })
+  );
+  dimTabsToggle.addEventListener('change', () =>
+    updateSettings({ dimSleepingTabs: dimTabsToggle.checked })
+  );
+  audibleToggle.addEventListener('change', () =>
+    updateSettings({ protectAudibleTabs: audibleToggle.checked })
+  );
+  pinnedToggle.addEventListener('change', () =>
+    updateSettings({ sleepPinnedTabs: pinnedToggle.checked })
+  );
+
+  sleepTabsBtn.addEventListener('click', () => {
+    chrome.runtime.sendMessage({ type: 'SLEEP_INACTIVE_TABS_NOW' }, (resp) => {
+      void chrome.runtime.lastError;
+      const n = resp && typeof resp.sleptCount === 'number' ? resp.sleptCount : 0;
+      showToast(n > 0 ? `Put ${n} other ${n === 1 ? 'tab' : 'tabs'} to sleep` : 'All other tabs already asleep');
+      refreshStatus();
+    });
+  });
+
+  hibernateBtn.addEventListener('click', () => {
+    chrome.runtime.sendMessage({ type: 'HIBERNATE_PROFILE_NOW' }, (resp) => {
+      void chrome.runtime.lastError;
+      if (resp && resp.ok) {
+        showToast(`Profile asleep (${resp.sleptCount} tabs, ${resp.pausedExtensionsCount} exts)`);
+        refreshStatus();
+      }
+    });
+  });
+
+  wakeBtn.addEventListener('click', () => {
+    chrome.runtime.sendMessage({ type: 'WAKE_PROFILE' }, (resp) => {
+      void chrome.runtime.lastError;
+      const n = (resp && resp.restoredExtensions) || 0;
+      showToast(n > 0 ? `Profile awake (${n} extensions restored)` : 'Profile awake');
+      refreshStatus();
+    });
+  });
+
+  whitelistSiteBtn.addEventListener('click', () => {
+    if (!currentHost || !currentSettings) return;
+    const list = new Set(currentSettings.whitelistedDomains || []);
+    let msg;
+    if (list.has(currentHost)) {
+      list.delete(currentHost);
+      msg = `${currentHost} can sleep again`;
+    } else {
+      list.add(currentHost);
+      msg = `Keeping ${currentHost} awake`;
+    }
+    updateSettings({ whitelistedDomains: Array.from(list) }, msg);
+  });
+})();

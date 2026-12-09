@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tab asleep — Dia Hibernate</title>
+  <link rel="icon" type="image/png" href="icons/icon32.png" />
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg-canvas: #12151b;
+      --bg-surface: #1a1e27;
+      --bg-elevated: #222834;
+      --border-subtle: #2b3242;
+      --accent-sleep: #6ea8fe;
+      --accent-amber: #e5a93c;
+      --text-primary: #f1f4f9;
+      --text-secondary: #9aa4b5;
+      --text-muted: #677285;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: var(--bg-canvas);
+      background-image: radial-gradient(circle at 50% 0%, rgba(110, 168, 254, 0.08), transparent 55%);
+      color: var(--text-primary);
+      font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+      padding: 24px;
+    }
+    .panel {
+      max-width: 480px;
+      width: 100%;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 18px;
+      padding: 30px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 22px;
+    }
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent-sleep);
+      background: rgba(110, 168, 254, 0.1);
+      border: 1px solid rgba(110, 168, 254, 0.24);
+      padding: 5px 11px;
+      border-radius: 999px;
+    }
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent-sleep);
+    }
+    .domain-tag {
+      font-family: "Cascadia Mono", Consolas, monospace;
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+    .site-header {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    .site-favicon {
+      width: 22px;
+      height: 22px;
+      border-radius: 5px;
+      margin-top: 3px;
+      flex-shrink: 0;
+      display: none;
+    }
+    h1 {
+      font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+      font-size: 19px;
+      font-weight: 600;
+      line-height: 1.35;
+      color: var(--text-primary);
+      word-break: break-word;
+    }
+    .full-url {
+      font-family: "Cascadia Mono", Consolas, monospace;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      word-break: break-all;
+      line-height: 1.5;
+      margin-bottom: 22px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .note {
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.55;
+      margin-bottom: 24px;
+    }
+    .wake-action {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-radius: 11px;
+      border: 1px solid rgba(110, 168, 254, 0.35);
+      background: rgba(110, 168, 254, 0.14);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .wake-action:hover {
+      background: rgba(110, 168, 254, 0.22);
+      border-color: rgba(110, 168, 254, 0.55);
+    }
+    .wake-action:focus-visible {
+      outline: 2px solid var(--accent-sleep);
+      outline-offset: 2px;
+    }
+    .kbd-hint {
+      font-family: "Cascadia Mono", Consolas, monospace;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--accent-sleep);
+      background: rgba(18, 21, 27, 0.55);
+      border: 1px solid rgba(110, 168, 254, 0.25);
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+  </style>
+</head>
+<body>
+  <main class="panel">
+    <div class="top-bar">
+      <div class="status-chip">
+        <span class="status-dot"></span>
+        <span>Tab asleep &middot; 0 data used</span>
+      </div>
+      <span id="domainTag" class="domain-tag"></span>
+    </div>
+
+    <div class="site-header">
+      <img id="fav" class="site-favicon" alt="" />
+      <h1 id="pageTitle">Sleeping tab</h1>
+    </div>
+    <div id="pageUrl" class="full-url"></div>
+
+    <p class="note">
+      Dia Hibernate put this tab to sleep while you were working in another profile so it stays in your sidebar without using mobile data or memory.
+    </p>
+
+    <button id="resumeBtn" class="wake-action" type="button">
+      <span id="resumeLabel">Wake &amp; open page</span>
+      <span class="kbd-hint">Enter</span>
+    </button>
+  </main>
+  <script src="parked.js"></script>
+</body>
+</html>
