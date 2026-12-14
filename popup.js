@@ -31,6 +31,8 @@
   const parkActiveToggle = document.getElementById('parkActiveToggle');
   const autoReloadToggle = document.getElementById('autoReloadToggle');
   const dimTabsToggle = document.getElementById('dimTabsToggle');
+  const markTabsToggle = document.getElementById('markTabsToggle');
+  const sleepingTabMarkInput = document.getElementById('sleepingTabMarkInput');
   const audibleToggle = document.getElementById('audibleToggle');
   const pinnedToggle = document.getElementById('pinnedToggle');
 
@@ -212,6 +214,9 @@
     parkActiveToggle.checked = Boolean(settings.parkActiveTabInHiddenProfile);
     autoReloadToggle.checked = Boolean(settings.autoReloadParkedTabOnSwitch);
     dimTabsToggle.checked = settings.dimSleepingTabs !== false;
+    markTabsToggle.checked = Boolean(settings.markSleepingTabs);
+    sleepingTabMarkInput.value = settings.sleepingTabMark;
+    sleepingTabMarkInput.disabled = !settings.markSleepingTabs;
     audibleToggle.checked = Boolean(settings.protectAudibleTabs);
     pinnedToggle.checked = Boolean(settings.sleepPinnedTabs);
 
@@ -236,7 +241,7 @@
         currentSettings = resp.settings;
         showToast(toastMessage || 'Saved');
       } else {
-        showToast('Could not save settings');
+        showToast(resp?.error || 'Could not save settings');
       }
       refreshStatus();
     });
@@ -257,6 +262,8 @@
         parkActiveTabInHiddenProfile: true,
         autoReloadParkedTabOnSwitch: true,
         dimSleepingTabs: true,
+        markSleepingTabs: true,
+        sleepingTabMark: '\u263E',
         dismissedProfileTip: true,
         protectAudibleTabs: true,
         sleepPinnedTabs: false,
@@ -341,6 +348,15 @@
   dimTabsToggle.addEventListener('change', () =>
     updateSettings({ dimSleepingTabs: dimTabsToggle.checked })
   );
+  markTabsToggle.addEventListener('change', () =>
+    updateSettings({ markSleepingTabs: markTabsToggle.checked })
+  );
+  sleepingTabMarkInput.addEventListener('change', () =>
+    updateSettings({ sleepingTabMark: sleepingTabMarkInput.value.trim() || sleepingTabMarkInput.placeholder })
+  );
+  sleepingTabMarkInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.isComposing) sleepingTabMarkInput.blur();
+  });
   audibleToggle.addEventListener('change', () =>
     updateSettings({ protectAudibleTabs: audibleToggle.checked })
   );
