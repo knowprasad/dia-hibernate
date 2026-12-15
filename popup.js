@@ -20,20 +20,30 @@
 
   const enabledToggle = document.getElementById('enabledToggle');
   const timerInput = document.getElementById('timerInput');
+  const inactiveTabLimitInput = document.getElementById('inactiveTabLimitInput');
   const presetBtns = Array.from(document.querySelectorAll('.preset-btn'));
+  const discardOnStartupToggle = document.getElementById('discardOnStartupToggle');
   const minimizeToggle = document.getElementById('minimizeToggle');
   const minimizeExtraRow = document.getElementById('minimizeExtraRow');
   const minimizeDelaySelect = document.getElementById('minimizeDelaySelect');
 
   const pauseExtsToggle = document.getElementById('pauseExtsToggle');
+  const autoAddNewExtensionsCheckbox = document.getElementById('autoAddNewExtensionsCheckbox');
   const parkActiveToggle = document.getElementById('parkActiveToggle');
   const autoReloadToggle = document.getElementById('autoReloadToggle');
   const dimTabsToggle = document.getElementById('dimTabsToggle');
+  const markTabsToggle = document.getElementById('markTabsToggle');
+  const sleepingTabMarkInput = document.getElementById('sleepingTabMarkInput');
   const audibleToggle = document.getElementById('audibleToggle');
+  const focusedSplitTabsToggle = document.getElementById('focusedSplitTabsToggle');
+  const keepTabsOfflineToggle = document.getElementById('keepTabsOfflineToggle');
+  const unsavedFormsToggle = document.getElementById('unsavedFormsToggle');
   const pinnedToggle = document.getElementById('pinnedToggle');
 
   const domainChipList = document.getElementById('domainChipList');
-  const extExcludeList = document.getElementById('extExcludeList');
+  const pausableExtensionList = document.getElementById('pausableExtensionList');
+  const selectAllExtensionsBtn = document.getElementById('selectAllExtensionsBtn');
+  const clearExtensionsBtn = document.getElementById('clearExtensionsBtn');
   const profileTipBanner = document.getElementById('profileTipBanner');
   const dismissTipBtn = document.getElementById('dismissTipBtn');
   const toast = document.getElementById('toast');
@@ -43,6 +53,8 @@
 
   let currentSettings = null;
   let currentHost = '';
+  let activeTabId;
+  let eligibleExtensionIds = [];
 
   function showToast(msg) {
     toast.textContent = msg;
@@ -91,14 +103,17 @@
     });
   }
 
-  function renderExtensionExclusions(extensions, excludedIds) {
-    extExcludeList.innerHTML = '';
-    const excludedSet = new Set(excludedIds || []);
+  function renderPausableExtensions(extensions, pausableIds) {
+    pausableExtensionList.innerHTML = '';
+    const allowed = new Set(pausableIds);
+    eligibleExtensionIds = (extensions || []).filter((ext) => ext.mayDisable).map((ext) => ext.id);
+    selectAllExtensionsBtn.disabled = eligibleExtensionIds.every((id) => allowed.has(id));
+    clearExtensionsBtn.disabled = allowed.size === 0;
     if (!extensions || extensions.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'empty-note';
       empty.textContent = 'No other extensions in this profile.';
-      extExcludeList.appendChild(empty);
+      pausableExtensionList.appendChild(empty);
       return;
     }
 
@@ -112,18 +127,18 @@
       const cb = document.createElement('input');
       cb.type = 'checkbox';
       cb.className = 'ext-cb';
-      cb.checked = excludedSet.has(ext.id);
+      cb.checked = allowed.has(ext.id);
       cb.disabled = !ext.mayDisable;
       cb.addEventListener('change', () => {
-        const next = new Set(currentSettings.excludedExtensionIds || []);
+        const next = new Set(currentSettings.pausableExtensionIds);
         if (cb.checked) next.add(ext.id);
         else next.delete(ext.id);
-        updateSettings({ excludedExtensionIds: Array.from(next) }, 'Updated extension rule');
+        updateSettings({ pausableExtensionIds: Array.from(next) }, 'Updated extension rule');
       });
 
       row.appendChild(lbl);
       row.appendChild(cb);
-      extExcludeList.appendChild(row);
+      pausableExtensionList.appendChild(row);
     });
   }
 
@@ -145,6 +160,7 @@
     if (!resp || !resp.ok) return;
     const { settings, state } = resp;
     currentSettings = settings;
+    currentHost = resp.activeHost || '';
 
     const total = Math.max(0, state.totalTabs || 0);
     const sleeping = Math.max(0, state.sleepingTabs || 0);
@@ -152,7 +168,9 @@
     const pausedExtsCount = (state.pausedExtensionIds || []).length;
 
     meterHeadline.textContent = `${sleeping} of ${total} ${total === 1 ? 'tab' : 'tabs'} asleep`;
-    if (pausedExtsCount > 0) {
+    if (pausedExtsCount > 0 && !state.isProfileHibernated) {
+      meterSub.textContent = `${pausedExtsCount} extensions still paused`;
+    } else if (pausedExtsCount > 0) {
       meterSub.textContent = `${pausedExtsCount} ext paused`;
     } else if (!settings.enabled) {
       meterSub.textContent = 'Auto-sleep off';
@@ -188,28 +206,37 @@
 
     enabledToggle.checked = Boolean(settings.enabled);
     timerInput.value = String(settings.timerMinutes || 5);
+    inactiveTabLimitInput.value = String(settings.inactiveTabLimit);
     highlightPresets(settings.timerMinutes || 5);
 
+    discardOnStartupToggle.checked = Boolean(settings.discardTabsOnStartup);
     minimizeToggle.checked = Boolean(settings.hibernateOnMinimize);
     minimizeExtraRow.classList.toggle('dimmed', !settings.hibernateOnMinimize);
     minimizeDelaySelect.value = String(settings.minimizeDelaySeconds || 30);
 
     pauseExtsToggle.checked = Boolean(settings.pauseExtensionsInInactiveProfile);
+    autoAddNewExtensionsCheckbox.checked = Boolean(settings.autoAddNewExtensions);
     parkActiveToggle.checked = Boolean(settings.parkActiveTabInHiddenProfile);
     autoReloadToggle.checked = Boolean(settings.autoReloadParkedTabOnSwitch);
     dimTabsToggle.checked = settings.dimSleepingTabs !== false;
+    markTabsToggle.checked = Boolean(settings.markSleepingTabs);
+    sleepingTabMarkInput.value = settings.sleepingTabMark;
+    sleepingTabMarkInput.disabled = !settings.markSleepingTabs;
     audibleToggle.checked = Boolean(settings.protectAudibleTabs);
-    pinnedToggle.checked = Boolean(settings.sleepPinnedTabs);
+    focusedSplitTabsToggle.checked = Boolean(settings.protectFocusedSplitTabs);
+    keepTabsOfflineToggle.checked = Boolean(settings.keepTabsAwakeOffline);
+    unsavedFormsToggle.checked = Boolean(settings.protectUnsavedForms);
+    pinnedToggle.checked = !settings.sleepPinnedTabs;
 
     profileTipBanner.style.display = settings.dismissedProfileTip ? 'none' : 'flex';
 
     renderWhitelistPill();
     renderDomainChips(settings.whitelistedDomains);
-    renderExtensionExclusions(state.extensions, settings.excludedExtensionIds);
+    renderPausableExtensions(state.extensions, settings.pausableExtensionIds);
   }
 
   function refreshStatus() {
-    chrome.runtime.sendMessage({ type: 'GET_STATUS' }, (resp) => {
+    chrome.runtime.sendMessage({ type: 'GET_STATUS', activeTabId }, (resp) => {
       void chrome.runtime.lastError;
       renderStatus(resp);
     });
@@ -221,29 +248,39 @@
       if (resp && resp.ok) {
         currentSettings = resp.settings;
         showToast(toastMessage || 'Saved');
-        refreshStatus();
+      } else {
+        showToast(resp?.error || 'Could not save settings');
       }
+      refreshStatus();
     });
   }
 
   if (!isExtensionRuntime) {
-    currentHost = 'github.com';
     renderStatus({
       ok: true,
+      activeHost: 'github.com',
       settings: {
         enabled: true,
         timerMinutes: 5,
+        inactiveTabLimit: 0,
+        discardTabsOnStartup: false,
         hibernateOnMinimize: true,
         minimizeDelaySeconds: 30,
-        pauseExtensionsInInactiveProfile: true,
+        pauseExtensionsInInactiveProfile: false,
+        autoAddNewExtensions: false,
         parkActiveTabInHiddenProfile: true,
         autoReloadParkedTabOnSwitch: true,
         dimSleepingTabs: true,
+        markSleepingTabs: true,
+        sleepingTabMark: '\u263E',
         dismissedProfileTip: true,
         protectAudibleTabs: true,
+        protectFocusedSplitTabs: false,
+        keepTabsAwakeOffline: false,
+        protectUnsavedForms: false,
         sleepPinnedTabs: false,
         whitelistedDomains: ['localhost'],
-        excludedExtensionIds: []
+        pausableExtensionIds: []
       },
       state: {
         isProfileHibernated: false,
@@ -256,20 +293,7 @@
     });
   } else {
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-      const tab = tabs && tabs[0];
-      if (tab && tab.url) {
-        try {
-          const u = new URL(tab.url);
-          if (u.protocol === 'http:' || u.protocol === 'https:') {
-            currentHost = u.hostname.toLowerCase();
-          } else if (tab.url.includes('parked.html')) {
-            const orig = u.searchParams.get('url');
-            if (orig) currentHost = new URL(orig).hostname.toLowerCase();
-          }
-        } catch (_) {
-          currentHost = '';
-        }
-      }
+      activeTabId = tabs?.[0]?.id;
       refreshStatus();
     });
   }
@@ -294,6 +318,18 @@
     updateSettings({ timerMinutes: val }, `Sleep timer set to ${val}m`);
   });
 
+  inactiveTabLimitInput.addEventListener('change', () => {
+    const limit = inactiveTabLimitInput.value === '' && !inactiveTabLimitInput.validity.badInput
+      ? 0
+      : inactiveTabLimitInput.valueAsNumber;
+    if (!Number.isSafeInteger(limit) || limit < 0) {
+      inactiveTabLimitInput.value = String(currentSettings?.inactiveTabLimit ?? 0);
+      showToast('Enter a non-negative whole number');
+      return;
+    }
+    updateSettings({ inactiveTabLimit: limit });
+  });
+
   presetBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
       const val = Number(btn.dataset.min) || 5;
@@ -301,6 +337,10 @@
       updateSettings({ timerMinutes: val }, `Sleep timer set to ${val}m`);
     });
   });
+
+  discardOnStartupToggle.addEventListener('change', () =>
+    updateSettings({ discardTabsOnStartup: discardOnStartupToggle.checked })
+  );
 
   minimizeToggle.addEventListener('change', () => {
     minimizeExtraRow.classList.toggle('dimmed', !minimizeToggle.checked);
@@ -314,6 +354,15 @@
   pauseExtsToggle.addEventListener('change', () =>
     updateSettings({ pauseExtensionsInInactiveProfile: pauseExtsToggle.checked })
   );
+  autoAddNewExtensionsCheckbox.addEventListener('change', () =>
+    updateSettings({ autoAddNewExtensions: autoAddNewExtensionsCheckbox.checked })
+  );
+  selectAllExtensionsBtn.addEventListener('click', () =>
+    updateSettings({ pausableExtensionIds: eligibleExtensionIds }, 'Selected all eligible extensions')
+  );
+  clearExtensionsBtn.addEventListener('click', () =>
+    updateSettings({ pausableExtensionIds: [] }, 'Cleared extension selection')
+  );
   parkActiveToggle.addEventListener('change', () =>
     updateSettings({ parkActiveTabInHiddenProfile: parkActiveToggle.checked })
   );
@@ -323,11 +372,29 @@
   dimTabsToggle.addEventListener('change', () =>
     updateSettings({ dimSleepingTabs: dimTabsToggle.checked })
   );
+  markTabsToggle.addEventListener('change', () =>
+    updateSettings({ markSleepingTabs: markTabsToggle.checked })
+  );
+  sleepingTabMarkInput.addEventListener('change', () =>
+    updateSettings({ sleepingTabMark: sleepingTabMarkInput.value.trim() || sleepingTabMarkInput.placeholder })
+  );
+  sleepingTabMarkInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.isComposing) sleepingTabMarkInput.blur();
+  });
   audibleToggle.addEventListener('change', () =>
     updateSettings({ protectAudibleTabs: audibleToggle.checked })
   );
+  focusedSplitTabsToggle.addEventListener('change', () =>
+    updateSettings({ protectFocusedSplitTabs: focusedSplitTabsToggle.checked })
+  );
+  keepTabsOfflineToggle.addEventListener('change', () =>
+    updateSettings({ keepTabsAwakeOffline: keepTabsOfflineToggle.checked })
+  );
+  unsavedFormsToggle.addEventListener('change', () =>
+    updateSettings({ protectUnsavedForms: unsavedFormsToggle.checked })
+  );
   pinnedToggle.addEventListener('change', () =>
-    updateSettings({ sleepPinnedTabs: pinnedToggle.checked })
+    updateSettings({ sleepPinnedTabs: !pinnedToggle.checked })
   );
 
   sleepTabsBtn.addEventListener('click', () => {
@@ -352,8 +419,14 @@
   wakeBtn.addEventListener('click', () => {
     chrome.runtime.sendMessage({ type: 'WAKE_PROFILE' }, (resp) => {
       void chrome.runtime.lastError;
-      const n = (resp && resp.restoredExtensions) || 0;
-      showToast(n > 0 ? `Profile awake (${n} extensions restored)` : 'Profile awake');
+      if (!resp?.ok) {
+        showToast('Could not wake profile');
+      } else if (resp.pendingExtensions > 0) {
+        showToast(`${resp.pendingExtensions} extensions still paused`);
+      } else {
+        const n = resp.restoredExtensions;
+        showToast(n > 0 ? `Profile awake (${n} extensions restored)` : 'Profile awake');
+      }
       refreshStatus();
     });
   });

@@ -1,83 +1,101 @@
 'use strict';
 
 (function () {
-  const params = new URLSearchParams(window.location.search);
-  const targetUrl = params.get('url') || '';
-  const targetTitle = params.get('title') || targetUrl || 'Sleeping tab';
-  const favUrl = params.get('fav') || '';
-
-  const titleEl = document.getElementById('pageTitle');
-  const urlEl = document.getElementById('pageUrl');
-  const domainTag = document.getElementById('domainTag');
-  const favEl = document.getElementById('fav');
   const resumeBtn = document.getElementById('resumeBtn');
   const resumeLabel = document.getElementById('resumeLabel');
-
-  document.title = `\u263E ${targetTitle}`;
-  titleEl.textContent = targetTitle;
-  urlEl.textContent = targetUrl;
-
-  // Set a dimmed gray moon favicon on the parked tab so it visually matches discarded tabs in Dia's sidebar
-  const dimFav =
-    'data:image/svg+xml;charset=utf-8,' +
-    encodeURIComponent(
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">' +
-        '<path fill="#64748b" fill-opacity="0.55" d="M21.5 19.8A9.5 9.5 0 0 1 12.2 10.5a9.4 9.4 0 0 1 1.4-5A10.5 10.5 0 1 0 26.5 18.4a9.4 9.4 0 0 1-5 1.4z"/>' +
-      '</svg>'
-    );
-  const iconLink = document.querySelector('link[rel="icon"]');
-  if (iconLink) iconLink.href = dimFav;
-
-  try {
-    if (targetUrl) {
-      domainTag.textContent = new URL(targetUrl).hostname;
-    }
-  } catch (_) {
-    domainTag.textContent = '';
-  }
-
-  if (favUrl && (favUrl.startsWith('http://') || favUrl.startsWith('https://') || favUrl.startsWith('data:'))) {
-    favEl.src = favUrl;
-    favEl.style.display = 'block';
-    favEl.addEventListener('error', () => {
-      favEl.style.display = 'none';
-    });
-  }
-
   let wasHidden = document.visibilityState !== 'visible';
+  let hadFocus = document.hasFocus();
+  let lostFocus = false;
+  let activated = false;
+  let tabId;
+  let ready = false;
   let waking = false;
 
-  function wakeAndMaybeNavigate(forceNavigate) {
-    if (waking) return;
+  function wakeAndMaybeNavigate(openPage) {
+    if (!ready || waking) return;
     waking = true;
     resumeLabel.textContent = 'Waking profile...';
 
-    chrome.runtime.sendMessage({ type: 'WAKE_PROFILE' }, (resp) => {
+    chrome.runtime.sendMessage({ type: 'WAKE_PROFILE', openPage }, (resp) => {
       void chrome.runtime.lastError;
-      const autoReload = resp && resp.autoReloadParkedTabOnSwitch !== false;
-      if ((forceNavigate || autoReload) && targetUrl) {
-        window.location.replace(targetUrl);
+      if (!resp?.ok) {
+        resumeLabel.textContent = 'Could not wake profile. Retry';
+      } else if (resp.pendingExtensions > 0) {
+        resumeLabel.textContent = 'Extensions still paused. Retry';
+      } else if (resp.url) {
+        const target = new URL(resp.url);
+        if (target.protocol === 'http:' || target.protocol === 'https:') {
+          window.location.replace(target.href);
+          return;
+        }
+        resumeLabel.textContent = 'Page unavailable';
       } else {
-        waking = false;
         resumeLabel.textContent = 'Open page now (profile awake)';
       }
+      waking = false;
     });
   }
 
   resumeBtn.addEventListener('click', () => wakeAndMaybeNavigate(true));
 
-  window.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
+  window.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
       wakeAndMaybeNavigate(true);
     }
   });
 
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') {
+  function wakeOnReturn() {
+    const focused = document.hasFocus();
+    if (hadFocus && !focused) lostFocus = true;
+    hadFocus = focused;
+    if (document.visibilityState !== 'visible') {
       wasHidden = true;
-    } else if (document.visibilityState === 'visible' && wasHidden) {
-      wakeAndMaybeNavigate(false);
+      return;
     }
+    if (!ready || waking || !(wasHidden || activated || (lostFocus && focused))) return;
+    wasHidden = false;
+    lostFocus = false;
+    activated = false;
+    wakeAndMaybeNavigate(false);
+  }
+
+  document.addEventListener('visibilitychange', wakeOnReturn);
+  window.addEventListener('focus', wakeOnReturn);
+  window.addEventListener('blur', wakeOnReturn);
+
+  chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+    if (sender.id !== chrome.runtime.id || sender.tab ||
+        msg?.type !== 'CHECK_PARKED_TAB' || msg.tabId !== tabId || msg.url !== window.location.href) return;
+    if (msg.activated === true) activated = true;
+    wakeOnReturn();
+    sendResponse(true);
+  });
+
+  chrome.runtime.sendMessage({ type: 'GET_PARKED_PAGE' }, (resp) => {
+    void chrome.runtime.lastError;
+    if (!resp?.page) {
+      resumeLabel.textContent = 'Page unavailable';
+      return;
+    }
+    if (resp.parkedUrl !== window.location.href) {
+      history.replaceState(null, '', resp.parkedUrl);
+    }
+
+    tabId = resp.tabId;
+    const { url, title } = resp.page;
+    const { titlePrefix, icon } = resp.appearance;
+    document.title = titlePrefix + (title || url);
+    if (icon) {
+      const favicon = document.querySelector('link[rel="icon"]');
+      favicon.type = 'image/svg+xml';
+      favicon.href = icon;
+    }
+    document.getElementById('pageTitle').textContent = title || url;
+    document.getElementById('pageUrl').textContent = url;
+    document.getElementById('domainTag').textContent = new URL(url).hostname;
+    ready = true;
+    resumeBtn.disabled = false;
+    wakeOnReturn();
   });
 })();
