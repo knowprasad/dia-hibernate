@@ -35,6 +35,9 @@
   const markTabsToggle = document.getElementById('markTabsToggle');
   const sleepingTabMarkInput = document.getElementById('sleepingTabMarkInput');
   const audibleToggle = document.getElementById('audibleToggle');
+  const focusedSplitTabsToggle = document.getElementById('focusedSplitTabsToggle');
+  const keepTabsOfflineToggle = document.getElementById('keepTabsOfflineToggle');
+  const unsavedFormsToggle = document.getElementById('unsavedFormsToggle');
   const pinnedToggle = document.getElementById('pinnedToggle');
 
   const domainChipList = document.getElementById('domainChipList');
@@ -220,7 +223,10 @@
     sleepingTabMarkInput.value = settings.sleepingTabMark;
     sleepingTabMarkInput.disabled = !settings.markSleepingTabs;
     audibleToggle.checked = Boolean(settings.protectAudibleTabs);
-    pinnedToggle.checked = Boolean(settings.sleepPinnedTabs);
+    focusedSplitTabsToggle.checked = Boolean(settings.protectFocusedSplitTabs);
+    keepTabsOfflineToggle.checked = Boolean(settings.keepTabsAwakeOffline);
+    unsavedFormsToggle.checked = Boolean(settings.protectUnsavedForms);
+    pinnedToggle.checked = !settings.sleepPinnedTabs;
 
     profileTipBanner.style.display = settings.dismissedProfileTip ? 'none' : 'flex';
 
@@ -269,6 +275,9 @@
         sleepingTabMark: '\u263E',
         dismissedProfileTip: true,
         protectAudibleTabs: true,
+        protectFocusedSplitTabs: false,
+        keepTabsAwakeOffline: false,
+        protectUnsavedForms: false,
         sleepPinnedTabs: false,
         whitelistedDomains: ['localhost'],
         pausableExtensionIds: []
@@ -375,8 +384,17 @@
   audibleToggle.addEventListener('change', () =>
     updateSettings({ protectAudibleTabs: audibleToggle.checked })
   );
+  focusedSplitTabsToggle.addEventListener('change', () =>
+    updateSettings({ protectFocusedSplitTabs: focusedSplitTabsToggle.checked })
+  );
+  keepTabsOfflineToggle.addEventListener('change', () =>
+    updateSettings({ keepTabsAwakeOffline: keepTabsOfflineToggle.checked })
+  );
+  unsavedFormsToggle.addEventListener('change', () =>
+    updateSettings({ protectUnsavedForms: unsavedFormsToggle.checked })
+  );
   pinnedToggle.addEventListener('change', () =>
-    updateSettings({ sleepPinnedTabs: pinnedToggle.checked })
+    updateSettings({ sleepPinnedTabs: !pinnedToggle.checked })
   );
 
   sleepTabsBtn.addEventListener('click', () => {
